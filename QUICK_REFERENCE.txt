@@ -1,0 +1,313 @@
+╔════════════════════════════════════════════════════════════════════════╗
+║           JOGET SYSADMIN UTILITIES - QUICK REFERENCE                   ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+📊 THE FOUR UTILITIES - WHO DOES WHAT
+────────────────────────────────────────────────────────────────────────
+Utility                     Purpose                When to Use
+────────────────────────────────────────────────────────────────────────
+joget_instance_manager.py   Complete instance      NEW ORGANIZATION ⭐
+                            setup
+
+mysql_inventory.py          Scan MySQL servers     Check infrastructure
+
+mysql_setup_generator.py    Install MySQL server   Need mysql7+ (rare)
+
+joget_db_manager.py         Manage databases       Legacy/DB-only (rare)
+
+⭐ PRIMARY TOOL: joget_instance_manager.py
+────────────────────────────────────────────────────────────────────────
+
+🚀 ADDING NEW ORGANIZATION (COMPLETE WORKFLOW)
+────────────────────────────────────────────────────────────────────────
+
+1. Check available MySQL servers:
+   source venv/bin/activate
+   python3 scripts/mysql_inventory.py
+
+2. (Optional - Rare) Install new MySQL server if needed:
+   python3 scripts/mysql_setup_generator.py
+   sudo ./install_mysql_instances.sh
+
+3. Copy Joget binaries to new directory:
+   cp -r joget-enterprise-linux-9.0.0 joget-enterprise-linux-9.0.0-7
+
+4. Update config/joget_instances_config.yaml:
+   joget_instance_7:
+     enabled: true
+     directory: /Users/.../joget-enterprise-linux-9.0.0-7
+     version: "9.0.0"
+     environment: client_gamma
+     database:
+       name: jwdb
+       mysql_instance: mysql6  # Reuse existing MySQL
+       user: joget_client_gamma
+       password: ${JOGET_CLIENT_GAMMA_PASSWORD}
+     tomcat:
+       http_port: 8087
+       shutdown_port: 8017
+       ajp_port: 8027
+     glowroot:
+       enabled: true
+       port: 4017
+
+5. Add password to .env:
+   echo "JOGET_CLIENT_GAMMA_PASSWORD=secure123" >> .env
+
+6. Run complete setup (ONE COMMAND!):
+   python3 scripts/joget_instance_manager.py --setup joget_instance_7
+
+7. Start instance:
+   cd /Users/.../joget-enterprise-linux-9.0.0-7
+   ./joget.sh start
+
+8. Access:
+   URL: http://localhost:8087/jw
+   Login: admin / admin
+
+✅ DONE! Instance fully configured and ready.
+
+╔════════════════════════════════════════════════════════════════════════╗
+║              INSTANCE MANAGER - COMMON COMMANDS                        ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+📦 COMPLETE SETUP (Recommended)
+────────────────────────────────────────────────────────────────────────
+python3 scripts/joget_instance_manager.py --setup joget_instance_N
+
+What it does (7 steps):
+  1. Pre-flight checks
+  2. Configure Tomcat ports (HTTP, shutdown, AJP)
+  3. Configure Glowroot port (APM monitoring)
+  4. Create database + user
+  5. Configure Joget datasource files
+  6. Initialize schema (114 tables + admin user)
+  7. Verify setup (4 checks)
+
+📋 LIST & VERIFY
+────────────────────────────────────────────────────────────────────────
+List all instances:
+  python3 scripts/joget_instance_manager.py --list
+
+Verify instance:
+  python3 scripts/joget_instance_manager.py --verify joget_instance_4
+
+Validate config file:
+  python3 scripts/joget_instance_manager.py --validate
+
+🔧 INDIVIDUAL OPERATIONS (When needed)
+────────────────────────────────────────────────────────────────────────
+Configure Tomcat only:
+  python3 scripts/joget_instance_manager.py --configure-tomcat joget_instance_4
+
+Configure Glowroot only:
+  python3 scripts/joget_instance_manager.py --configure-glowroot joget_instance_4
+
+Create database only:
+  python3 scripts/joget_instance_manager.py --create-database joget_instance_4
+
+Configure datasource only:
+  python3 scripts/joget_instance_manager.py --configure-datasource joget_instance_4
+
+Initialize schema only:
+  python3 scripts/joget_instance_manager.py --init-schema joget_instance_4
+
+🧪 TEST MODE
+────────────────────────────────────────────────────────────────────────
+Dry run (test without making changes):
+  python3 scripts/joget_instance_manager.py --setup joget_instance_7 --dry-run
+
+╔════════════════════════════════════════════════════════════════════════╗
+║                  MYSQL INVENTORY - SCAN INFRASTRUCTURE                 ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+Run scan:
+  source venv/bin/activate
+  python3 scripts/mysql_inventory.py
+
+Shows:
+  • Installed MySQL instances (/usr/local/mysql*)
+  • Configuration details (ports, sockets, data dirs)
+  • Running processes
+  • Port availability (3306-3311)
+  • Recommendations for new installations
+
+╔════════════════════════════════════════════════════════════════════════╗
+║              MYSQL SETUP GENERATOR - ADD NEW MYSQL SERVER              ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+⚠️  RARELY NEEDED - You already have 6 MySQL instances!
+    Consider reusing existing MySQL servers first (multiple DBs per server)
+
+When: Need mysql7, mysql8, etc. for additional capacity
+
+Generate installation scripts:
+  python3 scripts/mysql_setup_generator.py
+
+Follow generated instructions:
+  sudo ./install_mysql_instances.sh
+
+╔════════════════════════════════════════════════════════════════════════╗
+║           DATABASE MANAGER (LEGACY) - DATABASE-ONLY OPERATIONS         ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+⚠️  LEGACY TOOL - Use joget_instance_manager.py instead for complete setups!
+
+When: Need database creation WITHOUT Joget configuration (rare)
+
+Install database only:
+  python3 scripts/joget_db_manager.py --install db_name
+
+Reinstall with backup:
+  python3 scripts/joget_db_manager.py --reinstall db_name
+
+Backup database:
+  python3 scripts/joget_db_manager.py --backup db_name
+
+Show connection info:
+  python3 scripts/joget_db_manager.py --connection db_name
+
+What it does NOT do:
+  ✗ Configure Tomcat
+  ✗ Configure Glowroot
+  ✗ Create datasource files
+  ✗ Import SQL schema
+  ✗ Create admin user
+
+╔════════════════════════════════════════════════════════════════════════╗
+║                       YOUR DEVELOPMENT ENVIRONMENT                     ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+Purpose: Develop solutions for multiple organizations simultaneously
+Each instance = One organization's complete solution
+
+Instance       MySQL   Port   Database   Organization
+──────────────────────────────────────────────────────────────────────
+instance_1     mysql1  3306   jwdb       Organization A
+instance_2     mysql2  3307   jwdb       Organization B
+instance_3     mysql3  3308   jwdb       Organization C
+instance_4     mysql4  3309   jwdb       Client Alpha
+instance_5     mysql5  3310   jwdb       Client Beta
+instance_6     mysql6  3311   jwdb       Organization F
+
+Each organization deploys to their own data center in production.
+
+╔════════════════════════════════════════════════════════════════════════╗
+║                         CONFIGURATION FILES                            ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+Main configuration:
+  config/joget_instances_config.yaml
+
+Passwords (DO NOT COMMIT!):
+  .env
+
+Logs:
+  /tmp/joget_instance_logs/
+
+Instance files:
+  {instance}/wflow/app_datasource.properties
+  {instance}/wflow/app_datasource-default.properties
+  {instance}/wflow/glowroot/agent-{hostname}/admin.json
+  {instance}/apache-tomcat-*/conf/server.xml
+
+╔════════════════════════════════════════════════════════════════════════╗
+║                          COMMON WORKFLOWS                              ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+🆕 ADD NEW ORGANIZATION
+────────────────────────────────────────────────────────────────────────
+See "ADDING NEW ORGANIZATION" section above
+
+🔄 REINITIALIZE CORRUPTED INSTANCE
+────────────────────────────────────────────────────────────────────────
+Drop database:
+  /usr/local/mysql4/bin/mysql -u root -p -e "DROP DATABASE IF EXISTS jwdb;"
+
+Run setup again:
+  python3 scripts/joget_instance_manager.py --setup joget_instance_4
+
+🔍 CHECK INFRASTRUCTURE BEFORE ADDING INSTANCE
+────────────────────────────────────────────────────────────────────────
+python3 scripts/mysql_inventory.py
+
+✅ VERIFY EXISTING INSTANCE
+────────────────────────────────────────────────────────────────────────
+python3 scripts/joget_instance_manager.py --verify joget_instance_4
+
+Runs 4 checks:
+  1. Database exists
+  2. Database has >= 100 tables
+  3. Admin user exists
+  4. Datasource configuration correct
+
+🔧 RECONFIGURE SPECIFIC PART ONLY
+────────────────────────────────────────────────────────────────────────
+See "INDIVIDUAL OPERATIONS" section above
+
+╔════════════════════════════════════════════════════════════════════════╗
+║                          TROUBLESHOOTING                               ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+Issue: Database already exists
+──────────────────────────────────────────────────────────────────────
+Fix: Drop database first, then run setup
+  /usr/local/mysql4/bin/mysql -u root -p -e "DROP DATABASE IF EXISTS jwdb;"
+  python3 scripts/joget_instance_manager.py --setup joget_instance_4
+
+Issue: Port already in use
+──────────────────────────────────────────────────────────────────────
+Check what's using the port:
+  lsof -i :8084
+
+Update config to use different port
+
+Issue: Cannot login with admin/admin
+──────────────────────────────────────────────────────────────────────
+Restart Joget instance after setup:
+  cd /path/to/joget
+  ./joget.sh stop
+  ./joget.sh start
+
+Issue: Missing environment variable
+──────────────────────────────────────────────────────────────────────
+Add to .env file:
+  echo "JOGET_XXX_PASSWORD=your_password" >> .env
+
+Issue: Configuration syntax error
+──────────────────────────────────────────────────────────────────────
+Validate YAML:
+  python3 scripts/joget_instance_manager.py --validate
+
+╔════════════════════════════════════════════════════════════════════════╗
+║                              KEY CONCEPTS                              ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+✅ Configuration-Driven Approach
+────────────────────────────────────────────────────────────────────────
+Everything in YAML + .env = Zero hardcodings
+Changes only need config updates, no code modifications
+
+✅ Zero Manual Intervention
+────────────────────────────────────────────────────────────────────────
+One command = Complete setup from fresh install to ready-to-start
+
+✅ Proactive Configuration
+────────────────────────────────────────────────────────────────────────
+Files created BEFORE first startup to prevent port conflicts
+
+✅ Multi-Organization Development
+────────────────────────────────────────────────────────────────────────
+Each instance = One organization's solution
+Complete isolation mirrors production deployment topology
+
+╔════════════════════════════════════════════════════════════════════════╗
+║                           NEED MORE HELP?                              ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+📖 Full documentation:  cat README.md
+📝 Check logs:          ls -la /tmp/joget_instance_logs/
+🔍 Validate config:     python3 scripts/joget_instance_manager.py --validate
+🧪 Test changes:        python3 scripts/joget_instance_manager.py --setup X --dry-run
+
+════════════════════════════════════════════════════════════════════════

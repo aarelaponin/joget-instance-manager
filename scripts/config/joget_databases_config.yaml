@@ -1,0 +1,143 @@
+# Joget Database Configuration
+# This file defines all Joget databases across multiple MySQL instances
+
+# MySQL Instances Configuration
+mysql_instances:
+  mysql1:
+    path: /usr/local/mysql
+    port: 3306
+    socket: /tmp/mysql.sock
+    host: localhost
+    root_password: ""  # Set your root password here
+
+  mysql2:
+    path: /usr/local/mysql2
+    port: 3307
+    socket: /tmp/mysql2.sock
+    host: localhost
+    root_password: ""  # Set your root password here
+
+  mysql3:
+    path: /usr/local/mysql3
+    port: 3308
+    socket: /tmp/mysql3.sock
+    host: localhost
+    root_password: ""  # Set your root password here
+
+  mysql4:
+    path: /usr/local/mysql4
+    port: 3309
+    socket: /tmp/mysql4.sock
+    host: localhost
+    root_password: ""  # Set your root password here
+
+  mysql5:
+    path: /usr/local/mysql5
+    port: 3310
+    socket: /tmp/mysql5.sock
+    host: localhost
+    root_password: ""  # Set your root password here
+
+  mysql6:
+    path: /usr/local/mysql6
+    port: 3311
+    socket: /tmp/mysql6.sock
+    host: localhost
+    root_password: ""  # Set your root password here
+
+# Database Configuration Template
+database_defaults:
+  charset: utf8mb4
+  collation: utf8mb4_unicode_ci
+  default_user_password: "joget123"  # Default password for Joget users
+
+# Joget Databases Configuration
+# Each database entry specifies which MySQL instance to use
+joget_databases:
+
+  # Example: Development databases
+  joget_dev:
+    instance: mysql2
+    description: "Joget Development Environment"
+    user: joget_dev
+    password: "dev123"
+    enabled: true
+
+  joget_dev_test:
+    instance: mysql2
+    description: "Joget Development Testing"
+    user: joget_dev_test
+    password: "dev123"
+    enabled: true
+
+  # Example: Staging databases
+  joget_staging:
+    instance: mysql3
+    description: "Joget Staging Environment"
+    user: joget_staging
+    password: "staging123"
+    enabled: true
+
+  # Example: Production databases
+  joget_prod:
+    instance: mysql4
+    description: "Joget Production Environment"
+    user: joget_prod
+    password: "prod123"
+    enabled: true
+
+  joget_prod_backup:
+    instance: mysql4
+    description: "Joget Production Backup"
+    user: joget_prod_backup
+    password: "prod123"
+    enabled: false  # Set to true to create this database
+
+  # Example: Client-specific databases
+  joget_client_alpha:
+    instance: mysql5
+    description: "Joget Client Alpha Project"
+    user: joget_alpha
+    password: "alpha123"
+    enabled: true
+
+  joget_client_beta:
+    instance: mysql5
+    description: "Joget Client Beta Project"
+    user: joget_beta
+    password: "beta123"
+    enabled: true
+
+  # Example: Testing/QA databases
+  joget_qa1:
+    instance: mysql6
+    description: "Joget QA Environment 1"
+    user: joget_qa1
+    password: "qa123"
+    enabled: true
+
+  joget_qa2:
+    instance: mysql6
+    description: "Joget QA Environment 2"
+    user: joget_qa2
+    password: "qa123"
+    enabled: false
+
+  # Add your own databases here following the same pattern:
+  # database_name:
+  #   instance: mysql1-6
+  #   description: "Description"
+  #   user: username
+  #   password: password
+  #   enabled: true/false
+
+# Backup Configuration
+backup_settings:
+  backup_dir: /usr/local/joget_backups
+  retention_days: 30
+  compress: true
+
+# Logging
+logging:
+  log_dir: /usr/local/joget_db_logs
+  log_level: INFO  # DEBUG, INFO, WARNING, ERROR

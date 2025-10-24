@@ -1,0 +1,36 @@
+# Minimal Test Configuration - For Safe Testing
+# This config only touches mysql4 (new, empty instance)
+# mysql1-3 are NOT included for safety
+# Passwords are loaded from .env file
+
+mysql_instances:
+  mysql4:
+    path: /usr/local/mysql4
+    port: 3309
+    socket: /tmp/mysql4.sock
+    host: localhost
+    root_password: ${MYSQL4_ROOT_PASSWORD}
+
+database_defaults:
+  charset: utf8mb4
+  collation: utf8mb4_unicode_ci
+
+joget_databases:
+  # Single test database on mysql4 - safe to create/destroy
+  joget_test:
+    instance: mysql4
+    description: "Test Database - Safe to Delete"
+    user: joget_test
+    password: ${JOGET_TEST_PASSWORD}
+    enabled: true
+
+# Backup Configuration
+backup_settings:
+  backup_dir: /tmp/joget_backups_test
+  retention_days: 7
+  compress: true
+
+# Logging
+logging:
+  log_dir: /tmp/joget_db_logs_test
+  log_level: INFO

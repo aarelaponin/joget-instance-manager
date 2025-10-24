@@ -1,0 +1,251 @@
+# Joget Instances Configuration Template
+# ================================================================================
+# SETUP INSTRUCTIONS:
+# 1. Copy this file: cp config/joget_instances_config.yaml.example config/joget_instances_config.yaml
+# 2. Edit the new file with your actual paths and settings
+# 3. Do NOT commit joget_instances_config.yaml to git (already in .gitignore)
+# ================================================================================
+
+# MySQL Instances (shared infrastructure)
+mysql_instances:
+  mysql1:
+    path: /usr/local/mysql
+    port: 3306
+    socket: /tmp/mysql.sock
+    host: localhost
+    root_password: ${MYSQL1_ROOT_PASSWORD}
+
+  mysql2:
+    path: /usr/local/mysql2
+    port: 3307
+    socket: /tmp/mysql2.sock
+    host: localhost
+    root_password: ${MYSQL2_ROOT_PASSWORD}
+
+  mysql3:
+    path: /usr/local/mysql3
+    port: 3308
+    socket: /tmp/mysql3.sock
+    host: localhost
+    root_password: ${MYSQL3_ROOT_PASSWORD}
+
+  mysql4:
+    path: /usr/local/mysql4
+    port: 3309
+    socket: /tmp/mysql4.sock
+    host: localhost
+    root_password: ${MYSQL4_ROOT_PASSWORD}
+
+  mysql5:
+    path: /usr/local/mysql5
+    port: 3310
+    socket: /tmp/mysql5.sock
+    host: localhost
+    root_password: ${MYSQL5_ROOT_PASSWORD}
+
+  mysql6:
+    path: /usr/local/mysql6
+    port: 3311
+    socket: /tmp/mysql6.sock
+    host: localhost
+    root_password: ${MYSQL6_ROOT_PASSWORD}
+
+# Joget Instances (complete configuration for each organization)
+joget_instances:
+
+  joget_instance_1:
+    enabled: true
+    directory: /path/to/your/joget-enterprise-linux-9.0.0-1
+    version: "9.0.0"
+    environment: organization_a
+
+    database:
+      name: jwdb
+      mysql_instance: mysql1
+      user: joget_org_a
+      password: ${JOGET_PROD_PASSWORD}
+
+    tomcat:
+      http_port: 8080
+      https_port: 8443
+      shutdown_port: 8005
+      ajp_port: 8009
+      server_xml_pattern: apache-tomcat-*/conf/server.xml
+
+    glowroot:
+      enabled: true
+      port: 4000
+      admin_json_pattern: wflow/glowroot/agent-*/admin.json
+
+    description: "Organization A production instance"
+    owner: "Dev Team"
+
+  joget_instance_2:
+    enabled: true
+    directory: /path/to/your/joget-enterprise-linux-9.0.0-2
+    version: "9.0.0"
+    environment: organization_b
+
+    database:
+      name: jwdb
+      mysql_instance: mysql2
+      user: joget_org_b
+      password: ${JOGET_STAGING_PASSWORD}
+
+    tomcat:
+      http_port: 9999
+      https_port: 8443
+      shutdown_port: 9005
+      ajp_port: 8009
+      server_xml_pattern: apache-tomcat-*/conf/server.xml
+
+    glowroot:
+      enabled: true
+      port: 4004
+      admin_json_pattern: wflow/glowroot/agent-*/admin.json
+
+    description: "Organization B instance"
+    owner: "Dev Team"
+
+  joget_instance_3:
+    enabled: true
+    directory: /path/to/your/joget-enterprise-linux-9.0.0-3
+    version: "9.0.0"
+    environment: organization_c
+
+    database:
+      name: jwdb
+      mysql_instance: mysql3
+      user: joget_org_c
+      password: ${JOGET_DEV_PASSWORD}
+
+    tomcat:
+      http_port: 8888
+      https_port: 8443
+      shutdown_port: 8007
+      ajp_port: 8011
+      server_xml_pattern: apache-tomcat-*/conf/server.xml
+
+    glowroot:
+      enabled: true
+      port: 6001
+      admin_json_pattern: wflow/glowroot/agent-*/admin.json
+
+    description: "Organization C instance"
+    owner: "Dev Team"
+
+  # ADD MORE INSTANCES AS NEEDED
+  # Copy the pattern above and customize:
+  # - Unique instance name (joget_instance_4, etc.)
+  # - Unique directory path
+  # - Different MySQL instance (or reuse - multiple DBs per MySQL allowed)
+  # - Unique ports (http_port, shutdown_port, ajp_port, glowroot port)
+  # - Unique database user
+  # - Unique password variable from .env
+
+# Database defaults
+database_defaults:
+  charset: utf8mb4
+  collation: utf8mb4_unicode_ci
+  driver: com.mysql.jdbc.Driver
+  jdbc_parameters:
+    characterEncoding: UTF-8
+    useSSL: false
+    allowPublicKeyRetrieval: true
+  user_hosts:
+    - localhost
+    - "%"
+
+# Joget application defaults
+joget_defaults:
+  # Datasource profile name
+  datasource_profile: default
+
+  # Directory paths (relative to instance directory)
+  paths:
+    wflow_dir: wflow
+    glowroot_dir: wflow/glowroot
+    data_dir: data
+    datasource_file: app_datasource.properties
+    datasource_profile_pattern: "app_datasource-{profile}.properties"
+
+  # SQL schema file location
+  sql_schema_file: data/jwdb-empty.sql
+
+  # Default admin user configuration
+  admin:
+    username: admin
+    password: admin
+    password_hash: 21232f297a57a5a743894a0e4a801fc3
+    first_name: Admin
+    last_name: Admin
+    email: null
+    active: 1
+    timezone: "0"
+    locale: null
+
+  # Default roles
+  roles:
+    - id: ROLE_ADMIN
+      name: Admin
+      description: Administrator
+    - id: ROLE_APP_CREATOR
+      name: App Creator
+      description: App Creator
+    - id: ROLE_USER
+      name: User
+      description: User
+
+# Glowroot APM defaults
+glowroot_defaults:
+  users:
+    - username: anonymous
+      roles:
+        - Administrator
+  roles:
+    - name: Administrator
+      permissions:
+        - "agent:transaction"
+        - "agent:error"
+        - "agent:jvm"
+        - "agent:incident"
+        - "agent:config"
+        - admin
+  web:
+    bind_address: "0.0.0.0"
+    context_path: "/"
+    session_timeout_minutes: 30
+    session_cookie_name: GLOWROOT_SESSION_ID
+  storage:
+    rollup_expiration_hours:
+      - 72
+      - 336
+      - 2160
+      - 2160
+    trace_expiration_hours: 336
+    full_query_text_expiration_hours: 336
+    rollup_capped_database_sizes_mb:
+      - 500
+      - 500
+      - 500
+      - 500
+    trace_capped_database_size_mb: 500
+
+# Verification settings
+verification:
+  min_table_count: 100
+  required_tables:
+    - dir_user
+    - dir_role
+    - app_app
+
+# Backup settings
+backup_settings:
+  backup_dir: /tmp/joget_backups
+  retention_days: 30
+  compress: true
+
+# Logging settings
+logging:
+  log_dir: /tmp/joget_instance_logs
+  log_level: INFO

@@ -1,0 +1,99 @@
+# Sysadmin Scripts - Git Ignore
+
+# ========================================
+# SENSITIVE FILES (DO NOT COMMIT)
+# ========================================
+# Environment variables with passwords
+.env
+
+# Actual configuration files with real paths and settings
+config/joget_instances_config.yaml
+config/joget_databases_config.yaml
+
+# ========================================
+# VIRTUAL ENVIRONMENT
+# ========================================
+venv/
+env/
+ENV/
+.venv
+
+# ========================================
+# PYTHON
+# ========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ========================================
+# IDE FILES
+# ========================================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.iml
+
+# ========================================
+# macOS
+# ========================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+
+# ========================================
+# LOGS AND BACKUPS
+# ========================================
+*.log
+*.log.*
+*.backup.*
+*.sql
+*.sql.gz
+logs/
+backups/
+/tmp/
+/usr/local/joget_db_logs/
+/usr/local/joget_backups/
+/tmp/joget_instance_logs/
+/tmp/joget_backups_test/
+/tmp/joget_db_logs_test/
+/tmp/mysql_inventory_logs/
+
+# ========================================
+# GENERATED FILES
+# ========================================
+mysql_inventory.json
+install_mysql_instances.sh
+my*.cnf
+mysql_setup_reference.txt
+
+# ========================================
+# TEMPORARY FILES
+# ========================================
+*.tmp
+*.temp
+.cache/
+$RECYCLE.BIN/
