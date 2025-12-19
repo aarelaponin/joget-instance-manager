@@ -1,6 +1,24 @@
 # Joget Sysadmin Utilities
 
+**Infrastructure Layer for FRS Development Platform**
+
 Automated setup and management tools for multi-organization Joget workflow deployments on macOS.
+
+**📖 Quick Access:**
+- **[Quick Reference Guide](QUICK_REFERENCE.md)** - Common tasks and commands
+- **[Clean/Reset Instance](#cleanreset-an-instance)** - Most common operation
+- **[Set Up Instance](#set-up-new-instance)** - Configure new instance
+- **[Troubleshooting](#troubleshooting)** - Common issues
+
+## 🎯 Role in Integrated Ecosystem
+
+This is the **infrastructure layer** that creates and configures the MySQL and Joget instances that all other components depend on. It automatically exports configuration to the FRS Development Platform, making instances immediately available to all tools.
+
+**Part of:** [FRS Development Platform Ecosystem](../frs-development-platform/docs/architecture/ECOSYSTEM_ARCHITECTURE.md)
+
+**Integration Point:** Automatically exports to `~/.frs-dev/config.yaml` during instance setup (Step 8)
+
+**📋 Component To-Do List:** See [joget-instance-manager section](../frs-development-platform/COMPONENT_TODO_LISTS.md#2-joget-instance-manager-infrastructure-layer)
 
 ## Overview
 
@@ -29,7 +47,80 @@ instance_6    mysql6   Organization F    →   Their data center
 
 ---
 
-## The Four Utilities
+## 🚀 Quick Start - Common Tasks
+
+**📖 For detailed commands and examples, see [QUICK_REFERENCE.md](QUICK_REFERENCE.md)**
+
+### Clean/Reset an Instance
+
+```bash
+# Reset instance to clean state (most common operation)
+python3 scripts/joget_instance_manager.py --reset jdx5
+
+# Reset without backup (faster)
+python3 scripts/joget_instance_manager.py --reset jdx5 --no-backup
+```
+
+**What this does:** Drops ALL database tables, recreates fresh schema (114 tables), cleans filesystem, creates admin user. See [Reset Capability](#reset-capability) below for full details.
+
+### Set Up New Instance
+
+```bash
+# Complete instance setup (one command)
+python3 scripts/joget_instance_manager.py --configure jdx4
+```
+
+### Check Instances
+
+```bash
+# List all instances
+python3 scripts/joget_instance_manager.py --list
+
+# Check MySQL availability
+python3 scripts/mysql_inventory.py
+```
+
+### View Shared Config
+
+```bash
+# List all instances (reads from ~/.joget/instances.yaml)
+python3 scripts/joget_instance_manager.py --list
+
+# View the config file directly
+cat ~/.joget/instances.yaml
+```
+
+**Note:** `~/.joget/instances.yaml` is now the **primary configuration file** read by this tool. It's the single source of truth for all instance configuration and is shared across all deployment tools.
+
+### Bootstrap Instance
+
+```bash
+# Bootstrap formCreator form (required for API-based deployments)
+python3 scripts/bootstrap_joget_instance.py --instance jdx4 --app-id farmersPortal
+
+# Check if already bootstrapped
+python3 scripts/bootstrap_joget_instance.py --instance jdx4 --app-id farmersPortal --check-only
+```
+
+**What this does:** Deploys the formCreator form via direct SQL (bootstrap paradox solution), enabling all subsequent form deployments via API.
+
+### Health Check
+
+```bash
+# Check instance health
+python3 scripts/health_check.py --instance jdx4
+
+# Check all instances
+python3 scripts/health_check.py --all
+```
+
+**What this does:** Verifies web interface, database connectivity, process status, disk space, and memory usage.
+
+**📚 More Examples:** See [QUICK_REFERENCE.md](QUICK_REFERENCE.md) for troubleshooting, database operations, and complete workflows.
+
+---
+
+## The Six Utilities
 
 ### 🎯 PRIMARY TOOL: `joget_instance_manager.py`
 
@@ -54,6 +145,18 @@ This is your main tool for adding new organizations. One command sets up everyth
 - **Proactive configuration**: Files created before first startup (prevents port conflicts)
 
 **When to use:** Adding a new organization instance (recommended for all setups)
+
+<a name="reset-capability"></a>
+**Reset Capability (Complete Cleanup):**
+- **Thorough cleanup**: `--reset` performs COMPLETE cleanup of database AND filesystem
+  - **Database**: Drops ALL tables explicitly + recreates with fresh schema (114 tables)
+  - **Filesystem**: Removes app_src/*, app_resources/*, caches, logs (preserves appcenter + configs)
+- **Safe by default**: Automatic backup before reset (1-2 MB, stored in `/tmp/joget_backups/`)
+- **Fast iteration**: Clean instance in < 1 second (with --no-backup) or < 60 seconds (with backup)
+- **Smart detection**: Warns if Tomcat is running (requires restart for changes to take effect)
+- **Batch operations**: Reset multiple test instances at once (e.g., `--reset joget_instance_4,joget_instance_5,joget_instance_6`)
+- **Rollback support**: Automatic restore from backup if schema import fails
+- **When to use**: Between development cycles, before deploying new configurations, or when App Center shows stale applications
 
 ---
 
@@ -114,6 +217,68 @@ Creates and manages MySQL databases without configuring Joget application files.
 **When to use:**
 - Rarely - use `joget_instance_manager.py` instead for complete setups
 - Only when you need database operations without Joget configuration
+
+### 🎯 Deployment Tool: `bootstrap_joget_instance.py`
+
+**Bootstrap formCreator form for API-based deployments**
+
+Deploys the formCreator form via direct SQL INSERT, solving the bootstrap paradox: you need formCreator to deploy forms via API, but formCreator itself is a form.
+
+**What it does:**
+- Deploys formCreator form to specified application
+- Uses direct SQL INSERT (only script that does this)
+- Creates bootstrap marker to prevent re-bootstrapping
+- Verifies deployment success
+
+**Usage:**
+```bash
+# Bootstrap an instance
+python3 scripts/bootstrap_joget_instance.py --instance jdx4 --app-id farmersPortal
+
+# Check if already bootstrapped
+python3 scripts/bootstrap_joget_instance.py --instance jdx4 --app-id farmersPortal --check-only
+```
+
+**Requirements:**
+- Application must exist in Joget before bootstrapping
+- DB_PASSWORD environment variable must be set (in .env file)
+
+**When to use:**
+- After setting up a new instance with `joget_instance_manager.py`
+- Before deploying any forms via API
+- Only needed once per application
+
+### 🏥 Monitoring Tool: `health_check.py`
+
+**Comprehensive health checks for Joget instances**
+
+Verifies that instances are running correctly by checking web interface, database, processes, and system resources.
+
+**What it checks:**
+- ✅ Web interface accessibility
+- ✅ Database connectivity
+- ✅ Admin console availability
+- ✅ Joget process running
+- ✅ Disk space
+- ✅ Memory usage
+
+**Usage:**
+```bash
+# Check single instance
+python3 scripts/health_check.py --instance jdx4
+
+# Check all instances
+python3 scripts/health_check.py --all
+
+# Output as JSON
+python3 scripts/health_check.py --instance jdx4 --json
+```
+
+**When to use:**
+- After starting an instance
+- Troubleshooting connectivity issues
+- Monitoring instance status
+- Pre-deployment verification
 
 ---
 
@@ -220,7 +385,20 @@ Login: admin / admin
 
 ## Configuration Guide
 
-### Configuration File: `config/joget_instances_config.yaml`
+### Configuration File: `~/.joget/instances.yaml` (Single Source of Truth)
+
+**⚠️ IMPORTANT:** As of 2025-11-19, configuration has been migrated to `~/.joget/instances.yaml` as the **single source of truth**.
+
+**Configuration Architecture:**
+- **PRIMARY:** `~/.joget/instances.yaml` - All instance configuration (read/write by joget-instance-manager)
+- **LEGACY:** `config/joget_instances_config.yaml` - Deprecated (kept for reference only)
+- **FRS Platform:** `~/.frs-dev/config.yaml` - FRS-specific workflow settings (reads from ~/.joget/instances.yaml)
+
+**Key Benefits:**
+- ✅ Single source of truth prevents configuration drift
+- ✅ Shared across all projects (frs-dev, deployment tools, etc.)
+- ✅ Eliminates port conflicts and stale configuration
+- ✅ Centralized instance registry
 
 The main configuration file has 6 sections:
 
@@ -239,20 +417,22 @@ Defines available MySQL server instances.
 
 #### 2. Joget Instances
 ```yaml
-joget_instances:
-  joget_instance_1:
+instances:
+  jdx1:  # Standard naming: jdx1, jdx2, jdx3, etc.
+    name: jdx1
     enabled: true
-    directory: /path/to/joget
+    installation_path: /path/to/joget
     version: "9.0.0"
-    environment: org_name
+    environment: production
+    description: "Main production instance"
+    owner: "Admin Team"
     database: { ... }
     tomcat: { ... }
     glowroot: { ... }
-    description: "..."
-    owner: "..."
+    credentials: { ... }
 ```
 
-Defines each organization's Joget instance configuration.
+Defines each organization's Joget instance configuration. Uses standard `jdxN` naming convention (jdx1-6).
 
 #### 3. Database Defaults
 ```yaml
@@ -415,6 +595,15 @@ python3 scripts/joget_instance_manager.py --list
 
 # Verify instance
 python3 scripts/joget_instance_manager.py --verify INSTANCE_NAME
+
+# Reset instance to clean state (drops and recreates database)
+python3 scripts/joget_instance_manager.py --reset INSTANCE_NAME
+
+# Reset without backup (dangerous - use only for test instances)
+python3 scripts/joget_instance_manager.py --reset INSTANCE_NAME --no-backup
+
+# Reset multiple instances at once
+python3 scripts/joget_instance_manager.py --reset joget_instance_4,joget_instance_5,joget_instance_6
 
 # Individual operations
 python3 scripts/joget_instance_manager.py --configure-tomcat INSTANCE_NAME
@@ -611,7 +800,7 @@ When modifying utilities:
 ### Project Structure
 
 ```
-sysadmin-scripts/
+joget-instance-manager/
 ├── scripts/
 │   ├── joget_instance_manager.py    # Primary tool
 │   ├── mysql_inventory.py            # Infrastructure scan

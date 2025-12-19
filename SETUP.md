@@ -17,8 +17,8 @@ Before you begin, ensure you have:
 ## Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/yourusername/joget-sysadmin-utilities.git
-cd joget-sysadmin-utilities
+git clone https://github.com/yourusername/joget-instance-manager.git
+cd joget-instance-manager
 ```
 
 ---

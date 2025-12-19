@@ -11,7 +11,7 @@ This is a collection of system administration utilities for managing multi-organ
 ## Project Structure
 
 ```
-sysadmin-scripts/
+joget-instance-manager/
 ├── scripts/                          # All utility scripts
 │   ├── __init__.py                   # Makes scripts/ a Python package
 │   ├── joget_instance_manager.py     # PRIMARY: Complete instance setup (50KB)
@@ -23,7 +23,7 @@ sysadmin-scripts/
 ├── .env                              # Environment variables (passwords)
 ├── venv/                             # Python virtual environment
 ├── README.md                         # Comprehensive documentation
-├── QUICK_REFERENCE.txt               # Command cheatsheet
+├── QUICK_REFERENCE.md                # Command cheatsheet
 └── CLAUDE.md                         # This file
 ```
 
@@ -112,6 +112,62 @@ The repository manages a development environment for 6 different organizations:
   3. Admin user exists (username from config)
   4. Datasource configuration is correct
 - Returns summary with pass/fail counts
+
+`reset_instance(instance_name, backup=True, dry_run=False)`
+- **Purpose**: Reset instance to COMPLETELY CLEAN state (database + filesystem)
+- **7-step workflow**:
+  1. Validate configuration + check if Tomcat running (warns if running)
+  2. Optional: Backup database using mysqldump (default: enabled)
+  3. Drop ALL tables explicitly + drop/recreate database (thorough cleanup)
+  4. Recreate database with correct charset/collation + user privileges
+  5. Re-initialize schema (import jwdb-empty.sql, create admin user, 114 tables)
+  6. Clean filesystem artifacts (app_src/*, app_resources/*, caches, logs)
+  7. Verify clean state (database tables + admin user + filesystem clean)
+- **What gets cleaned**:
+  - Database: ALL 115 tables dropped explicitly, then database recreated
+  - Filesystem: app_src/* (except appcenter), app_resources/*, app_pwa/* (except appcenter),
+    app_formuploads/*, ignite/*, app_logs/*, temp/*
+- **What is preserved**:
+  - app_datasource*.properties, glowroot/, app_src/appcenter/, app_pwa/appcenter/, lib/
+- **Safety features**:
+  - Backup enabled by default (can skip with --no-backup)
+  - Automatic rollback if schema import fails
+  - Tomcat process detection (warns if running)
+  - Dry-run mode for preview
+  - Production instance warnings (jdx1-3)
+- **Performance**: < 1 second without backup, < 60 seconds with backup
+- **Use cases**: Between development cycles, before deploying new configs, when App Center shows stale apps
+- **Batch operations**: Supports comma-separated instance names (e.g., `jdx4,jdx5,jdx6`)
+- Returns: `(success: bool, backup_file: str | None)`
+
+`backup_database_for_reset(instance_name)`
+- Backup database before reset using mysqldump
+- Uses --single-transaction, --routines, --triggers, --events
+- Saves to backup_settings.backup_dir from config (/tmp/joget_backups/)
+- Filename: {db_name}_{timestamp}.sql
+- Returns backup file path or None if failed
+
+`_restore_from_backup(instance_name, backup_file, mysql_instance)`
+- Internal rollback helper for failed schema imports
+- Recreates database and imports backup SQL file
+- Used automatically when schema initialization fails after DROP
+
+`_drop_all_tables(mysql_instance, db_name)`
+- Drop ALL tables in database explicitly (thorough cleanup)
+- Disables foreign key checks, drops all tables, re-enables checks
+- Returns: bool (success/failure)
+
+`_clean_filesystem_artifacts(instance_name, dry_run=False)`
+- Clean Joget filesystem artifacts (app_src, app_resources, caches, logs)
+- Preserves: app_datasource*.properties, glowroot/, appcenter, lib/
+- Deletes: app_src/* (except appcenter), app_resources/*, app_pwa/* (except appcenter),
+  app_formuploads/*, ignite/*, app_logs/*, temp/*
+- Returns: bool (success/failure)
+
+`_check_tomcat_running(instance_name)`
+- Check if Tomcat/Java process is running for this instance
+- Uses `ps aux` to detect Java process with instance directory
+- Returns: tuple (is_running: bool, pid: int | None)
 
 **Configuration Integration**:
 - Reads from 6 config sections: mysql_instances, joget_instances, database_defaults, joget_defaults, glowroot_defaults, verification
