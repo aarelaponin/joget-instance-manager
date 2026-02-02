@@ -16,7 +16,8 @@ This repository provides tools for **configuring and managing Joget workflow ins
    - `JOGET_*_PASSWORD` - Database user password (for app connection)
    - `JDX{N}_PASSWORD` - Web admin password (for REST API/deployment-toolkit)
 3. Run: `python scripts/joget_instance_manager.py --setup jdx4`
-4. Start: `cd /path/to/joget && ./startup.sh`
+4. Verify `tomcat.sh` has required JVM flags (see Tomcat Startup Configuration below)
+5. Start: `cd /path/to/joget && ./tomcat.sh start`
 
 ### Password Types Explained
 
@@ -32,6 +33,25 @@ JOGET_CLIENT_ALPHA_PASSWORD=db_user_password
 # Referenced in: ~/.joget/instances.yaml → credentials.password_env
 JDX4_PASSWORD=admin
 ```
+
+### Tomcat Startup Configuration: `tomcat.sh`
+
+Each Joget instance has a `tomcat.sh` in its root directory that sets JVM flags and starts Tomcat. For Joget 9.x on Java 17+, these flags are **required**:
+
+```bash
+export JAVA_OPTS="-Xmx768M -Dwflow.ignite=true -Dwflow.asyncRequestTimeout=5000 --add-opens=java.base/java.nio=ALL-UNNAMED -Dfile.encoding=UTF-8 -Dwflow.home=./wflow/ -javaagent:./wflow/wflow-cluster.jar -javaagent:./wflow/aspectjweaver-1.9.22.jar -javaagent:./wflow/glowroot/glowroot.jar"
+```
+
+**Critical flags:**
+- `-Dwflow.ignite=true` — Enables Apache Ignite cache manager. Without this, `InMemoryCacheManager` is null, `WebApplicationContext` fails to initialize, and `LicenseListener.waitForDataSource` loops forever.
+- `-Dwflow.asyncRequestTimeout=5000` — Async request timeout setting.
+- `--add-opens=java.base/java.nio=ALL-UNNAMED` — Required for Ignite to access `java.nio.Buffer.address` on Java 17+ (module system restriction).
+
+**Note:** Fresh Joget 9.x downloads may ship without `-Dwflow.ignite=true` and `-Dwflow.asyncRequestTimeout=5000`. Always verify before first startup.
+
+### Glowroot Hostname-Specific Configuration
+
+Glowroot creates config at `wflow/glowroot/agent-{hostname}/admin.json`. If the Mac hostname changes (e.g., `MacBook-Pro-4.local` → `MacBook-Pro-5.local`), Glowroot creates a new `admin.json` with **default port 4000**, ignoring the configured port. Run `--configure-glowroot` to fix, or manually edit the `admin.json` for the current hostname.
 
 ## Tool Ecosystem
 
@@ -251,3 +271,6 @@ python3 scripts/bootstrap_joget_instance.py --instance jdx4 --app-id myApp
 4. **Use --dry-run** to validate changes before applying
 5. **Keep security in mind** - passwords in .env, never in config YAML
 6. **Preserve configuration-driven approach** when making changes
+7. **`tomcat.sh` JVM flags** - Joget 9.x requires `-Dwflow.ignite=true` and `--add-opens=java.base/java.nio=ALL-UNNAMED` in `tomcat.sh`; fresh installs may ship without these
+8. **Glowroot is hostname-specific** - config lives at `agent-{hostname}/admin.json`; hostname changes cause port reversion to 4000
+9. **Start instances with `./tomcat.sh start`** - not `./startup.sh` or `./joget.sh start`

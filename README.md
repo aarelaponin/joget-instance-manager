@@ -297,11 +297,24 @@ This performs all setup steps automatically:
 6. Initialize database schema
 7. Verify setup
 
-**Step 5: Start Joget**
+**Step 5: Verify `tomcat.sh` JVM Flags**
+
+Before starting, ensure `tomcat.sh` in the instance root has the required JVM flags:
+
+```bash
+export JAVA_OPTS="-Xmx768M -Dwflow.ignite=true -Dwflow.asyncRequestTimeout=5000 --add-opens=java.base/java.nio=ALL-UNNAMED -Dfile.encoding=UTF-8 -Dwflow.home=./wflow/ -javaagent:./wflow/wflow-cluster.jar -javaagent:./wflow/aspectjweaver-1.9.22.jar -javaagent:./wflow/glowroot/glowroot.jar"
+```
+
+Critical flags for Joget 9.x:
+- `-Dwflow.ignite=true` — Enables Ignite cache manager (without this, WebApplicationContext fails to initialize)
+- `-Dwflow.asyncRequestTimeout=5000` — Async request timeout
+- `--add-opens=java.base/java.nio=ALL-UNNAMED` — Required for Ignite on Java 17+
+
+**Step 6: Start Joget**
 
 ```bash
 cd /path/to/your/joget-enterprise-linux-9.0.0-7
-./joget.sh start
+./tomcat.sh start
 ```
 
 Access at: http://localhost:8087/jw
@@ -436,12 +449,36 @@ cd /path/to/joget
 ./joget.sh start
 ```
 
+### Issue: Ignite cache manager fails / WebApplicationContext error
+
+**Error:** `Cache manager inMemoryCacheManager not available` followed by `"cacheManager" is null`
+**Cause:** Missing `-Dwflow.ignite=true` in `tomcat.sh`, or missing `--add-opens=java.base/java.nio=ALL-UNNAMED`
+**Solution:** Ensure `tomcat.sh` in the instance root contains all required JVM flags:
+```bash
+export JAVA_OPTS="-Xmx768M -Dwflow.ignite=true -Dwflow.asyncRequestTimeout=5000 --add-opens=java.base/java.nio=ALL-UNNAMED ..."
+```
+
+### Issue: LicenseListener.waitForDataSource loops forever
+
+**Error:** Repeated `LicenseListener.waitForDataSource` lines in catalina.out
+**Cause:** This is a symptom of the Ignite cache failure above — the datasource never initializes.
+**Solution:** Fix the JVM flags in `tomcat.sh` (see above), then restart.
+
 ### Issue: Glowroot port conflict
 
-**Error:** Port 4000 already in use
-**Solution:** Each instance needs a unique Glowroot port. Run:
+**Error:** `Error binding to 0.0.0.0:4000, the UI is not available`
+**Cause:** Glowroot creates hostname-specific config at `wflow/glowroot/agent-{hostname}/admin.json`. If your hostname changed (e.g., from `MacBook-Pro-4.local` to `MacBook-Pro-5.local`), Glowroot creates a new `admin.json` with default port 4000 instead of your configured port.
+**Solution:** Either run the configure-glowroot command to fix all agent directories:
 ```bash
 python3 scripts/joget_instance_manager.py --configure-glowroot INSTANCE_NAME
+```
+Or manually edit the `admin.json` for your current hostname:
+```bash
+# Check your hostname
+hostname
+# Edit the matching admin.json
+vi {instance}/wflow/glowroot/agent-$(hostname)/admin.json
+# Change "port": 4000 to your configured port
 ```
 
 ### Issue: Missing environment variable
@@ -475,8 +512,9 @@ python3 scripts/joget_instance_manager.py --validate
 - Database backups: `/tmp/joget_backups/`
 
 ### Joget Instance Files
+- Startup script: `{instance}/tomcat.sh` (JVM flags — must contain `-Dwflow.ignite=true`)
 - Datasource: `{instance}/wflow/app_datasource.properties`
-- Glowroot config: `{instance}/wflow/glowroot/agent-{hostname}/admin.json`
+- Glowroot config: `{instance}/wflow/glowroot/agent-{hostname}/admin.json` (hostname-specific!)
 - Tomcat config: `{instance}/apache-tomcat-*/conf/server.xml`
 - SQL schema: `{instance}/data/jwdb-empty.sql`
 
